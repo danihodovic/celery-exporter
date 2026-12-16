@@ -60,7 +60,7 @@ jobs:
       - name: Lint
         run: |
           source .venv/bin/activate
-          pylint $(git ls-files -- '*.py' ':!:**/migrations/*.py')
+          git ls-files -z -- '*.py' ':!:**/migrations/*.py' | xargs -0 pylint
 
   test:
     name: Test
