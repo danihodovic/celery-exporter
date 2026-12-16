@@ -3,6 +3,26 @@ entries:
   celery-exporter:
   - apiVersion: v2
     appVersion: 0.12.0
+    created: "2026-12-16T17:14:52.113301978Z"
+    description: Prometheus exporter for Celery
+    digest: bef353e5211bcfb004fa33341bf1f28ff2f747cc5dc2f01e847eef67be72cacd
+    home: https://github.com/danihodovic/celery-exporter
+    keywords:
+    - celery
+    - prometheus
+    - exporter
+    maintainers:
+    - name: danihodovic
+    - name: adinhodovic
+    name: celery-exporter
+    sources:
+    - https://github.com/danihodovic/celery-exporter
+    type: application
+    urls:
+    - https://github.com/danihodovic/celery-exporter/releases/download/celery-exporter-chart-0.10.0/celery-exporter-0.10.0.tgz
+    version: 0.10.0
+  - apiVersion: v2
+    appVersion: 0.12.0
     created: "2026-09-29T14:34:45.252025508Z"
     description: Prometheus exporter for Celery
     digest: df54e97ce59340607e1df33212af3c715c10ea642c3d2a69bfe3ba56f20b2d90
@@ -321,4 +341,4 @@ entries:
     urls:
     - https://github.com/danihodovic/celery-exporter/releases/download/celery-exporter-0.1.1/celery-exporter-0.1.1.tgz
     version: 0.1.1
-generated: "2026-09-29T14:34:45.252179646Z"
+generated: "2026-12-16T17:14:52.113368246Z"
