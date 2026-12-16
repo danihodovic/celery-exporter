@@ -256,13 +256,18 @@ def test_worker_offline_event_does_not_recreate_purged_metric(hostname):
     )
 
 
-def test_purge_stale_generic_task_sent_metrics(mocker):
+@pytest.fixture(name="now")
+def exporter_clock(mocker):
+    # Patching time.time itself also changes the clock in live Waitress threads.
+    return mocker.patch("src.exporter.time", wraps=time).time
+
+
+def test_purge_stale_generic_task_sent_metrics(now):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,
         generic_hostname_task_sent_metric=True,
         static_label={"cluster": "test"},
     )
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_task_sent(
@@ -304,13 +309,12 @@ def test_purge_stale_generic_task_sent_metrics(mocker):
     )
 
 
-def test_generic_task_sent_last_seen_is_refreshed(mocker):
+def test_generic_task_sent_last_seen_is_refreshed(now):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,
         generic_hostname_task_sent_metric=True,
     )
     task = SimpleNamespace(name="active-task", hostname="client@one", queue="celery")
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_task_sent(exporter, task)
@@ -332,12 +336,11 @@ def test_generic_task_sent_last_seen_is_refreshed(mocker):
     )
 
 
-def test_generic_task_sent_is_not_tracked_when_purging_is_disabled(mocker):
+def test_generic_task_sent_is_not_tracked_when_purging_is_disabled():
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=0,
         generic_hostname_task_sent_metric=True,
     )
-    mocker.patch("src.exporter.time.time", return_value=100)
 
     track_task_sent(
         exporter,
@@ -354,9 +357,8 @@ def test_generic_task_sent_is_not_tracked_when_purging_is_disabled(mocker):
     )
 
 
-def test_generic_metrics_are_not_tracked_when_flags_are_disabled(mocker):
+def test_generic_metrics_are_not_tracked_when_flags_are_disabled():
     exporter = Exporter(purge_offline_worker_metrics_seconds=10)
-    mocker.patch("src.exporter.time.time", return_value=100)
 
     track_task_sent(
         exporter,
@@ -375,14 +377,13 @@ def test_generic_metrics_are_not_tracked_when_flags_are_disabled(mocker):
     )
 
 
-def test_generic_task_sent_metric_is_recreated_after_purge(mocker):
+def test_generic_task_sent_metric_is_recreated_after_purge(now):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,
         generic_hostname_task_sent_metric=True,
     )
     task = SimpleNamespace(name="task", hostname="client@one", queue="celery")
     labels = {"hostname": "generic", "name": "task", "queue_name": "celery"}
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_task_sent(exporter, task)
@@ -403,13 +404,12 @@ def test_generic_task_sent_metric_is_recreated_after_purge(mocker):
     assert exporter.registry.get_sample_value("celery_task_sent_total", labels) is None
 
 
-def test_purge_stale_generic_worker_task_metrics(mocker):
+def test_purge_stale_generic_worker_task_metrics(now):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,
         generic_hostname_worker_task_metric=True,
     )
     labels = {"hostname": "generic", "name": "task", "queue_name": "celery"}
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_event(
@@ -448,13 +448,12 @@ def test_purge_stale_generic_worker_task_metrics(mocker):
     assert not exporter.generic_last_seen
 
 
-def test_purge_stale_generic_queue_wait_time_metric(mocker):
+def test_purge_stale_generic_queue_wait_time_metric(now):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,
         generic_hostname_worker_task_metric=True,
     )
     labels = {"hostname": "generic", "name": "task", "queue_name": "celery"}
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_event(
@@ -485,12 +484,11 @@ def test_purge_stale_generic_queue_wait_time_metric(mocker):
     assert not exporter.generic_last_seen
 
 
-def test_generic_queue_wait_time_is_not_tracked_when_purging_is_disabled(mocker):
+def test_generic_queue_wait_time_is_not_tracked_when_purging_is_disabled():
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=0,
         generic_hostname_worker_task_metric=True,
     )
-    mocker.patch("src.exporter.time.time", return_value=100)
 
     track_event(
         exporter,
@@ -515,7 +513,7 @@ def test_generic_queue_wait_time_is_not_tracked_when_purging_is_disabled(mocker)
     )
 
 
-def test_purge_stale_generic_worker_task_metrics_with_exception_label(mocker):
+def test_purge_stale_generic_worker_task_metrics_with_exception_label(now):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,
         generic_hostname_worker_task_metric=True,
@@ -526,7 +524,6 @@ def test_purge_stale_generic_worker_task_metrics_with_exception_label(mocker):
         "queue_name": "celery",
         "exception": "ValueError",
     }
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_event(
@@ -553,9 +550,8 @@ def test_purge_stale_generic_worker_task_metrics_with_exception_label(mocker):
     assert not exporter.generic_last_seen
 
 
-def test_generic_worker_task_metrics_do_not_purge_real_hostname_series(mocker):
+def test_generic_worker_task_metrics_do_not_purge_real_hostname_series(now):
     exporter = Exporter(purge_offline_worker_metrics_seconds=10)
-    now = mocker.patch("src.exporter.time.time")
 
     now.return_value = 100
     track_event(
