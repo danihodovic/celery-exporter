@@ -35,7 +35,7 @@ skip = '.virtualenv,.venv,.poetry,.poetry-cache'
 python = ">=3.11,<3.15"
 celery = "^5.6.0"
 prometheus-client = "^0.23.1"
-click = "^8.3.1"
+click = "^8.5.1"
 pretty-errors = "^1.2.25"
 loguru = "^0.7.3"
 redis = "^7.1.0"
