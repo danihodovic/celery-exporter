@@ -1,7 +1,9 @@
 import gc
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -227,6 +229,84 @@ def test_purge_offline_worker_metrics(
             labels={"hostname": hostname, "queue_name": "test", "name": "boosh"},
         )
         == expected_metric_value
+    )
+
+
+@pytest.fixture
+def scrape_in_parallel(mocker):
+    """Look for timed out workers in two threads, like two scrapes at the same time.
+
+    The threads wait for each other when they call the given method, so both of them
+    have already found the same stale entry.
+    """
+
+    def fn(exporter, target, method):
+        barrier = Barrier(2, timeout=10)
+        original = getattr(target, method)
+
+        def wait_and_call(*args, **kwargs):
+            barrier.wait()
+            return original(*args, **kwargs)
+
+        mocker.patch.object(target, method, wait_and_call)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            scrapes = [pool.submit(exporter.track_timed_out_workers) for _ in range(2)]
+        for scrape in scrapes:
+            scrape.result()
+
+    return fn
+
+
+def test_parallel_scrapes_purge_the_same_worker(scrape_in_parallel, hostname):
+    # Regression test for https://github.com/danihodovic/celery-exporter/issues/376
+    exporter = Exporter(purge_offline_worker_metrics_seconds=1)
+    exporter.track_worker_status(
+        {"hostname": hostname, "timestamp": time.time() - 60, "utcoffset": 0}, True
+    )
+
+    scrape_in_parallel(exporter, exporter, "purge_worker_metrics")
+
+    assert not exporter.worker_last_seen
+    assert (
+        exporter.registry.get_sample_value(
+            "celery_worker_up", labels={"hostname": hostname}
+        )
+        is None
+    )
+
+
+def test_parallel_scrapes_forget_the_same_worker(scrape_in_parallel, hostname):
+    exporter = Exporter(
+        worker_timeout_seconds=1, purge_offline_worker_metrics_seconds=0
+    )
+    exporter.track_worker_status(
+        {"hostname": hostname, "timestamp": time.time() - 60, "utcoffset": 0}, True
+    )
+
+    scrape_in_parallel(exporter, exporter.celery_worker_up, "labels")
+
+    assert not exporter.worker_last_seen
+    assert (
+        exporter.registry.get_sample_value(
+            "celery_worker_up", labels={"hostname": hostname}
+        )
+        == 0.0
+    )
+
+
+def test_parallel_scrapes_purge_the_same_generic_metric(scrape_in_parallel):
+    exporter = Exporter(purge_offline_worker_metrics_seconds=1)
+    metric = exporter.state_counters["task-sent"]
+    labels = {"name": "boosh", "hostname": "generic", "queue_name": "test"}
+    metric.labels(**labels).inc()
+    exporter.track_generic_metric(metric, labels, time.time() - 60)
+
+    scrape_in_parallel(exporter, metric, "remove")
+
+    assert not exporter.generic_last_seen
+    assert (
+        exporter.registry.get_sample_value("celery_task_sent_total", labels=labels)
+        is None
     )
 
 

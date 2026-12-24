@@ -204,7 +204,8 @@ class Exporter:  # pylint: disable=too-many-instance-attributes,too-many-branche
                 index.pop(hostname, None)
 
     def forget_worker(self, hostname):
-        if hostname in self.worker_last_seen:
+        worker_status = self.worker_last_seen.get(hostname)
+        if worker_status is not None:
             self.celery_worker_up.labels(hostname=hostname, **self.static_label).set(0)
             self.worker_tasks_active.labels(hostname=hostname, **self.static_label).set(
                 0
@@ -215,12 +216,12 @@ class Exporter:  # pylint: disable=too-many-instance-attributes,too-many-branche
             logger.debug(
                 "Updated gauge='{}' value='{}'", self.celery_worker_up._name, 0
             )
-            self.worker_last_seen[hostname]["forgotten"] = True
+            worker_status["forgotten"] = True
 
             # If purging of metrics is enabled we should keep the last seen so that we can
             # use the timestamp to purge the metrics later
             if self.purge_offline_worker_metrics_after_seconds == 0:
-                del self.worker_last_seen[hostname]
+                self.worker_last_seen.pop(hostname, None)
 
     def purge_worker_metrics(self, hostname):
         # Prometheus stores a copy of the metrics in memory, so we need to remove them
@@ -246,7 +247,8 @@ class Exporter:  # pylint: disable=too-many-instance-attributes,too-many-branche
             if hostname in label_seq:
                 self.celery_task_queue_wait_time.remove(*label_seq)
 
-        del self.worker_last_seen[hostname]
+        # Scrapes run in several threads, another one may have purged the worker already
+        self.worker_last_seen.pop(hostname, None)
 
     def track_timed_out_workers(self):
         now = time.time()
@@ -288,7 +290,7 @@ class Exporter:  # pylint: disable=too-many-instance-attributes,too-many-branche
                 since,
             )
             metric.remove(*label_seq)
-            del self.generic_last_seen[key]
+            self.generic_last_seen.pop(key, None)
 
     def track_generic_metric(self, metric, labels, now):
         """Record that a hostname="generic" series was just touched.
