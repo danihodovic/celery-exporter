@@ -487,7 +487,9 @@ class Exporter:  # pylint: disable=too-many-instance-attributes,too-many-branche
 
     def run(self, click_params):
         logger.remove()
-        logger.add(sys.stdout, level=click_params["log_level"])
+        # Loguru adds the values of variables to tracebacks by default, which would
+        # write the broker url and its credentials to the logs
+        logger.add(sys.stdout, level=click_params["log_level"], diagnose=False)
         self.app = Celery(broker=click_params["broker_url"])
         if click_params["accept_content"] is not None:
             accept_content_list = click_params["accept_content"].split(",")
