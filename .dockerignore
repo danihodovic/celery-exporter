@@ -6,5 +6,6 @@
 build
 dist
 images
-__pycache__
+**/__pycache__
+src/test_*.py
 vendor
