@@ -58,6 +58,8 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          pull: true
+          no-cache-filters: runtime
           provenance: false
           push: true
           tags: ${{ steps.meta.outputs.tags }}
