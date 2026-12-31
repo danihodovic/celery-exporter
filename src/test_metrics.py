@@ -256,6 +256,28 @@ def test_worker_offline_event_does_not_recreate_purged_metric(hostname):
     )
 
 
+@pytest.mark.parametrize("queue,static", [("old", {}), ("celery", {"cluster": "old"})])
+def test_worker_purge_matches_only_the_hostname_label(queue, static):
+    exporter = Exporter(static_label=static)
+    for host in ("old", "active"):
+        exporter.track_worker_status({"hostname": host, "timestamp": time.time()}, True)
+        track_event(
+            exporter,
+            "task-succeeded",
+            SimpleNamespace(name="task", hostname=host, queue=queue, runtime=1.5),
+        )
+
+    exporter.purge_worker_metrics("old")
+
+    sample = exporter.registry.get_sample_value
+    for host, expected in (("old", None), ("active", 1.0)):
+        labels = {"hostname": host, **static}
+        assert sample("celery_worker_up", labels) == expected
+        labels.update(name="task", queue_name=queue)
+        assert sample("celery_task_succeeded_total", labels) == expected
+        assert sample("celery_task_runtime_count", labels) == expected
+
+
 def test_purge_stale_generic_task_sent_metrics(mocker):
     exporter = Exporter(
         purge_offline_worker_metrics_seconds=10,

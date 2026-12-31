@@ -223,28 +223,18 @@ class Exporter:  # pylint: disable=too-many-instance-attributes,too-many-branche
                 del self.worker_last_seen[hostname]
 
     def purge_worker_metrics(self, hostname):
-        # Prometheus stores a copy of the metrics in memory, so we need to remove them
-        # The key of the metrics is a string sequence e.g ('celery(queue_name)', 'host-1(hostname)')
-        for label_seq in list(self.worker_tasks_active._metrics.keys()):
-            if hostname in label_seq:
-                self.worker_tasks_active.remove(*label_seq)
-
-        for label_seq in list(self.celery_worker_up._metrics.keys()):
-            if hostname in label_seq:
-                self.celery_worker_up.remove(*label_seq)
-
-        for counter in self.state_counters.values():
-            for label_seq in list(counter._metrics.keys()):
-                if hostname in label_seq:
-                    counter.remove(*label_seq)
-
-        for label_seq in list(self.celery_task_runtime._metrics.keys()):
-            if hostname in label_seq:
-                self.celery_task_runtime.remove(*label_seq)
-
-        for label_seq in list(self.celery_task_queue_wait_time._metrics.keys()):
-            if hostname in label_seq:
-                self.celery_task_queue_wait_time.remove(*label_seq)
+        # A queue name or static label can have the same value as the hostname.
+        for metric in (
+            self.worker_tasks_active,
+            self.celery_worker_up,
+            *self.state_counters.values(),
+            self.celery_task_runtime,
+            self.celery_task_queue_wait_time,
+        ):
+            hostname_index = metric._labelnames.index("hostname")
+            for label_seq in list(metric._metrics):
+                if label_seq[hostname_index] == hostname:
+                    metric.remove(*label_seq)
 
         del self.worker_last_seen[hostname]
 
